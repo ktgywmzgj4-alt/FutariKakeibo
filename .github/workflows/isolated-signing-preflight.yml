@@ -36,7 +36,11 @@ jobs:
             request = Net::HTTP::Get.new(uri)
             request['Authorization'] = "Bearer #{$token}"
             response = Net::HTTP.start(uri.host, uri.port, use_ssl: true, open_timeout: 15, read_timeout: 20) { |http| http.request(request) }
-            abort "Apple signing preflight: HTTP #{response.code}" unless response.is_a?(Net::HTTPSuccess)
+            unless response.is_a?(Net::HTTPSuccess)
+            code = (JSON.parse(response.body).dig('errors', 0, 'code') rescue nil).to_s
+            code = 'UNKNOWN' unless code.match?(/\A[A-Z][A-Z0-9_.]{0,64}\z/)
+            abort "Apple signing preflight: HTTP #{response.code} (#{code})"
+          end
             document = JSON.parse(response.body)
             abort 'Signing preflight stopped: incomplete result set.' if document.dig('links', 'next')
             document.fetch('data')
